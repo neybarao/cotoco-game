@@ -314,26 +314,59 @@ function drawPanel(){
   if(portrait){ctx.fillStyle=INK;ctx.fillRect(0,gameH,cssW,panelH);ctx.fillStyle=PAPER;ctx.fillRect(0,gameH,cssW,3)}
   for(const b of buttons)drawButton(b);
 }
-function pill(text,x,y,size,bg){
-  ctx.font=`800 ${size}px system-ui,sans-serif`;ctx.textAlign='center';ctx.textBaseline='middle';
-  const w=ctx.measureText(text).width+size*1.2,h=size*1.7;
-  ctx.fillStyle=bg||'rgba(242,237,224,.92)';ctx.beginPath();ctx.roundRect(x-w/2,y-h/2,w,h,h/2);ctx.fill();
-  ctx.lineWidth=3;ctx.strokeStyle=INK;ctx.stroke();ctx.fillStyle=INK;ctx.fillText(text,x,y+1);
+// Cores de fundo das ilustracoes de tela (bordas lisas), para a tela inteira emendar com a imagem
+const SCREEN_BG={s_title:'#fdf7eb',s_victory:'#fcefdc',s_over:'#f2ebde'};
+const YEL='#f4c20d';
+let themeColor='';
+function setThemeColor(c){if(c===themeColor)return;themeColor=c;const m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute('content',c)}
+// Botao no estilo do logo: amarelo, contorno preto grosso e sombra dura
+function cta(text,x,y,size,t){
+  ctx.save();ctx.font=`900 ${size}px system-ui,sans-serif`;
+  const w=ctx.measureText(text).width+size*1.6,h=size*2.1,k=1+0.035*Math.sin(t*4);
+  ctx.translate(x,y);ctx.scale(k,k);
+  ctx.fillStyle=INK;ctx.beginPath();ctx.roundRect(-w/2,-h/2+size*0.22,w,h,h/2);ctx.fill();
+  ctx.fillStyle=YEL;ctx.beginPath();ctx.roundRect(-w/2,-h/2,w,h,h/2);ctx.fill();
+  ctx.lineWidth=Math.max(3,size*0.16);ctx.strokeStyle=INK;ctx.stroke();
+  ctx.fillStyle=INK;ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(text,0,size*0.06);
+  ctx.restore();
 }
-function drawScreen(im,title,sub){
-  ctx.fillStyle=PAPER;ctx.fillRect(0,0,cssW,cssH);
-  const s=Math.min(cssW/im.width,cssH/im.height),iw=im.width*s,ih=im.height*s,ox=(cssW-iw)/2,oy=(cssH-ih)/2;
-  ctx.drawImage(im,ox,oy,iw,ih);
-  const fs=Math.round(Math.min(30,Math.max(18,iw/16)));
+// Titulo grande em nanquim com contorno de papel
+function headline(text,x,y,maxW,size){
+  ctx.save();let fs=size;ctx.font=`900 ${fs}px system-ui,sans-serif`;
+  while(ctx.measureText(text).width>maxW&&fs>16){fs-=2;ctx.font=`900 ${fs}px system-ui,sans-serif`}
+  ctx.textAlign='center';ctx.textBaseline='middle';ctx.lineJoin='round';
+  ctx.lineWidth=fs*0.32;ctx.strokeStyle=PAPER;ctx.strokeText(text,x,y);
+  ctx.fillStyle=INK;ctx.fillText(text,x,y);ctx.restore();
+}
+function drawScreen(key,title,sub){
+  const im=IMG[key],bg=SCREEN_BG[key];setThemeColor(bg);
+  ctx.fillStyle=bg;ctx.fillRect(0,0,cssW,cssH);
+  const land=cssW>cssH*1.1,ctaSize=Math.round(Math.min(30,Math.max(20,Math.min(cssW,cssH)/14)));
+  let ix,iy,iw,ih,tx,tTop,ctaY;
+  if(land){
+    // deitado: ilustracao a direita, titulo e botao a esquerda
+    const s=Math.min((cssH-SA.t-SA.b)/im.height,cssW*0.55/im.width);iw=im.width*s;ih=im.height*s;
+    ix=cssW-SA.r-iw-cssW*0.03;iy=(cssH-ih)/2;tx=(SA.l+ix)/2;tTop=SA.t+cssH*0.12;ctaY=cssH-SA.b-cssH*0.18;
+  }else{
+    // em pe: titulo no alto, ilustracao no meio (pode cortar um pouco das laterais), botao embaixo
+    tx=cssW/2;tTop=SA.t+18;ctaY=cssH-SA.b-ctaSize*2.6;
+    const top=SA.t+cssW*0.2,bottom=ctaY-ctaSize*1.6,avail=bottom-top;
+    const s=Math.min(avail/im.height,cssW*1.15/im.width);iw=im.width*s;ih=im.height*s;ix=(cssW-iw)/2;iy=top+(avail-ih)/2;
+  }
+  ctx.drawImage(im,ix,iy,iw,ih);
+  // borda suave para a ilustracao se fundir ao fundo
+  const f=Math.min(28,iw*0.06);
+  const fade=(x0,y0,x1,y1,rx,ry,rw,rh)=>{const g=ctx.createLinearGradient(x0,y0,x1,y1);g.addColorStop(0,bg);g.addColorStop(1,bg+'00');ctx.fillStyle=g;ctx.fillRect(rx,ry,rw,rh)};
+  fade(ix,0,ix+f,0,ix,iy,f,ih);fade(ix+iw,0,ix+iw-f,0,ix+iw-f,iy,f,ih);fade(0,iy,0,iy+f,ix,iy,iw,f);fade(0,iy+ih,0,iy+ih-f,ix,iy+ih-f,iw,f);
+  const maxW=land?(ix-SA.l)*0.9:cssW*0.9;
   if(title==='logo'){
-    const lg=IMG.logo,lw=Math.min(cssW*0.9,iw*1.05),lh=lw*lg.height/lg.width;
-    ctx.drawImage(lg,(cssW-lw)/2,Math.max(SA.t+10,oy+ih*0.03),lw,lh);
-  }else if(title)pill(title,cssW/2,Math.max(SA.t+fs*1.4,oy+ih*0.07),fs);
-  const blink=0.6+0.4*Math.sin(time*5);
-  ctx.save();ctx.globalAlpha=screenT>0.4?blink:0.3;pill(sub,cssW/2,Math.min(cssH-SA.b-fs*1.4,oy+ih*0.93),Math.round(fs*0.8));ctx.restore();
+    const lg=IMG.logo,lw=Math.min(maxW,land?cssH*0.95:560),lh=lw*lg.height/lg.width;
+    ctx.drawImage(lg,tx-lw/2,land?(ctaY-lh)/2-cssH*0.06+SA.t/2:tTop,lw,lh);
+  }else headline(title,tx,land?cssH*0.38:tTop+cssW*0.07,maxW,Math.round(Math.min(46,cssW/9)));
+  if(screenT>0.4)cta(sub,tx,ctaY,ctaSize,time);
   if(state==='title'&&!usedTouch&&matchMedia('(pointer:fine)').matches){
-    ctx.fillStyle='rgba(26,26,26,.7)';ctx.font=`600 ${Math.round(fs*0.5)}px system-ui,sans-serif`;ctx.textAlign='center';
-    ctx.fillText('setas andam · espaço pula · J arremessa tinta · P pausa',cssW/2,Math.min(cssH-SA.b-6,oy+ih*0.93+fs*1.5));
+    ctx.fillStyle='rgba(26,26,26,.65)';ctx.font=`600 ${Math.round(ctaSize*0.55)}px system-ui,sans-serif`;ctx.textAlign='center';ctx.textBaseline='middle';
+    ctx.fillText('setas andam · espaço pula · J arremessa tinta · P pausa',tx,ctaY+ctaSize*2);
   }
 }
 function render(){
@@ -341,14 +374,13 @@ function render(){
   ctx.setTransform(dpr,0,0,dpr,0,0);
   if(state==='loading'){ctx.fillStyle=INK;ctx.font='800 22px system-ui,sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';
     ctx.fillText(`Carregando… ${Math.round(loaded/toLoad*100)}%`,cssW/2,cssH/2);return}
-  if(state==='title')return drawScreen(IMG.s_title,'logo','Toque para jogar');
-  if(state==='won')return drawScreen(IMG.s_victory,'Você roubou o AMARELO!','Toque para jogar de novo');
-  if(state==='over')return drawScreen(IMG.s_over,'Fim de jogo','Toque para tentar de novo');
-  ctx.setTransform(dpr*scale,0,0,dpr*scale,0,0);drawWorld();
+  if(state==='title')return drawScreen('s_title','logo','Jogar');
+  if(state==='won')return drawScreen('s_victory','Você roubou o amarelo!','Jogar de novo');
+  if(state==='over')return drawScreen('s_over','Fim de jogo','Tentar de novo');
+  setThemeColor('#f5ecdd');ctx.setTransform(dpr*scale,0,0,dpr*scale,0,0);drawWorld();
   ctx.setTransform(dpr,0,0,dpr,0,0);drawHUD();drawPanel();
   if(won){const a=Math.min(wonT/0.5,1);ctx.fillStyle=`rgba(244,194,13,${0.45*a})`;ctx.fillRect(0,0,cssW,gameH)}
-  if(state==='paused'){ctx.fillStyle='rgba(242,237,224,.72)';ctx.fillRect(0,0,cssW,cssH);pill('Pausado',cssW/2,cssH*0.42,30);
-    ctx.save();ctx.globalAlpha=0.8;pill('Toque para continuar',cssW/2,cssH*0.42+60,18);ctx.restore()}
+  if(state==='paused'){ctx.fillStyle='rgba(242,237,224,.8)';ctx.fillRect(0,0,cssW,cssH);headline('Pausado',cssW/2,cssH*0.4,cssW*0.9,44);cta('Continuar',cssW/2,cssH*0.4+80,22,time)}
 }
 
 // ================= Laco =================
@@ -362,7 +394,7 @@ addEventListener('resize',resize);addEventListener('orientationchange',()=>setTi
 resize();reset();requestAnimationFrame(frame);
 
 // ================= PWA: service worker e atualizacao (padrao do Ney's Brain: version.json + sw.js?v=) =================
-const VERSION='20261128201918';
+const VERSION='20261128202652';
 if('serviceWorker' in navigator&&location.protocol==='https:'&&!/claude\.ai|claudeusercontent/.test(location.host)){
   let reloading=false,lastCheck=0;const hadController=!!navigator.serviceWorker.controller;
   navigator.serviceWorker.addEventListener('controllerchange',()=>{if(reloading||!hadController)return;reloading=true;location.reload()});
