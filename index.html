@@ -108,6 +108,7 @@ cv.addEventListener('pointerdown',e=>{
   if(state==='title'||state==='won'||state==='over'){if(screenT>0.4)startGame();return}
   if(state==='paused'){togglePause();return}
   if(state!=='play')return;
+  if(won){if(wonT>1.2){state='won';screenT=0}return}
   if(Math.hypot(e.clientX-pauseBtn.x,e.clientY-pauseBtn.y)<pauseBtn.r*1.5){togglePause();return}
   cv.setPointerCapture?.(e.pointerId);const a=btnAt(e.clientX,e.clientY);if(a&&!held(a))press(a);pointers.set(e.pointerId,a)});
 cv.addEventListener('pointermove',e=>{if(!pointers.has(e.pointerId))return;const old=pointers.get(e.pointerId),a=btnAt(e.clientX,e.clientY);
@@ -127,7 +128,7 @@ function reset(){
   player={x:SPAWN.x,y:SPAWN.y,vx:0,vy:0,w:40,h:100,facing:1,coyote:0,buf:0,cd:0,inv:0,floor:false,t:0,throwT:0,hurtT:0,throwPending:0,sx:1,sy:1};
   enemies=ENEMIES.map(([type,x,a,b])=>({type,x,y:FLOOR,vx:0,vy:0,w:44,h:type==='k'?60:44,min:a,max:b,dir:-1,dead:false,deadT:0,t:Math.random()*3,hopT:0.6+Math.random()*0.6,floor:false}));
   drops=DROPS.map(([x,hy])=>({x,hy,y:hy,vy:0,st:'hang',t:0,dead:false,deadT:0}));
-  blots=[];splats=[];erased=0;won=false;wonT=0;lives=LIVES;overT=-1;cam={x:SPAWN.x,y:SPAWN.y-80};q.jump=q.jumpUp=q.throw=false;
+  blots=[];splats=[];erased=0;won=false;wonT=0;paint=[];yellowSplats=[];shake=0;lives=LIVES;overT=-1;cam={x:SPAWN.x,y:SPAWN.y-80};q.jump=q.jumpUp=q.throw=false;
 }
 function overlaps(l,t,r,b,k){return r>k[0]&&l<k[0]+k[2]&&b>k[1]&&t<k[1]+k[3]}
 function move(o,dt){
@@ -135,6 +136,31 @@ function move(o,dt){
   for(const k of BLOCKS){if(overlaps(o.x-o.w/2,o.y-o.h,o.x+o.w/2,o.y,k)){if(o.vx>0)o.x=k[0]-o.w/2;else if(o.vx<0)o.x=k[0]+k[2]+o.w/2;o.vx=0;o.wall=true}}
   o.y+=o.vy*dt;o.floor=false;
   for(const k of BLOCKS){if(overlaps(o.x-o.w/2,o.y-o.h,o.x+o.w/2,o.y,k)){if(o.vy>0){o.y=k[1];o.floor=true}else if(o.vy<0)o.y=k[1]+k[3]+o.h;o.vy=0}}
+}
+// Arremesso com mira assistida: procura o alvo mais proximo a frente e ajusta a curva para acertar
+const BLOT_SPEED=950,BLOT_G=500;
+function throwBlot(p){
+  const x0=p.x+p.facing*40,y0=p.y-56;let best=null,bd=1e9;
+  const consider=(tx,ty)=>{const dx=(tx-x0)*p.facing;if(dx>0&&dx<600&&Math.abs(ty-y0)<220&&dx<bd){bd=dx;best={x:tx,y:ty}}};
+  for(const e of enemies)if(!e.dead)consider(e.x,e.y-e.h/2);
+  for(const d of drops)if(!d.dead&&d.st!=='gone'&&d.st!=='splash')consider(d.x,d.st==='fall'?d.y-22:d.hy+30);
+  let vy=-60;
+  if(best){const t=Math.abs(best.x-x0)/BLOT_SPEED;vy=clamp(((best.y-y0)-0.5*BLOT_G*t*t)/t,-700,600)}
+  blots.push({x:x0,y:y0,vx:p.facing*BLOT_SPEED,vy,dir:p.facing,life:1.2,t:0});
+}
+// Comemoracao: tampa estoura, tinta amarela espirra e pinta o mundo, Cotoco pula e dança
+const WIN_TIME=3.6;let paint=[],yellowSplats=[],shake=0;
+function startWin(){
+  won=true;wonT=0;shake=0.4;player.vy=-820;player.vx=0;paint=[];
+  for(let i=0;i<56;i++){const a=-Math.PI/2+(Math.random()-0.5)*2.4,v=500+Math.random()*900;
+    paint.push({x:POT_X+(Math.random()-0.5)*20,y:FLOOR-70,vx:Math.cos(a)*v,vy:Math.sin(a)*v,r:5+Math.random()*12,rot:Math.random()*6})}
+}
+function stepWin(dt){
+  shake=Math.max(0,shake-dt);
+  for(const d of paint){d.vy+=1700*dt;d.x+=d.vx*dt;d.y+=d.vy*dt;d.rot+=dt*8;
+    const k=BLOCKS.find(b=>d.vy>0&&overlaps(d.x-2,d.y-2,d.x+2,d.y+2,b));
+    if(k){d.dead=true;yellowSplats.push({x:d.x,y:k[1]+2,r:d.r*1.6,rot:d.rot})}else if(d.y>DEATH)d.dead=true}
+  paint=paint.filter(d=>!d.dead);
 }
 function loseLife(){lives--;if(lives<=0){lives=0;overT=0.8}}
 function hurt(){const p=player;if(p.inv>0||won||overT>=0)return;p.inv=P.INV;p.hurtT=0.5;p.vx=-p.facing*350;p.vy=-500;loseLife()}
@@ -154,11 +180,11 @@ function step(dt){
   if(q.jumpUp){if(p.vy<0)p.vy*=P.CUT;q.jumpUp=false}
   p.cd-=dt;
   if(q.throw){q.throw=false;if(active&&p.cd<=0){p.cd=P.THROW_CD;p.throwT=0.3;p.throwPending=0.1}}
-  if(p.throwPending>0){p.throwPending-=dt;if(p.throwPending<=0)blots.push({x:p.x+p.facing*44,y:p.y-78,vx:p.facing*900,vy:-140,dir:p.facing,life:1.2,t:0})}
+  if(p.throwPending>0){p.throwPending-=dt;if(p.throwPending<=0)throwBlot(p)}
   const wasAir=!p.floor;move(p,dt);if(wasAir&&p.floor){p.sx=1.25;p.sy=0.8}
   if(p.inv>0)p.inv-=dt;
   if(p.y>DEATH&&overT<0){loseLife();if(overT<0){p.x=SPAWN.x;p.y=SPAWN.y;p.vx=p.vy=0;p.inv=P.INV}}
-  p.t+=dt;p.throwT=Math.max(p.throwT-dt,0);p.hurtT=Math.max(p.hurtT-dt,0);const k=Math.min(dt*12,1);p.sx+=(1-p.sx)*k;p.sy+=(1-p.sy)*k;
+  p.t+=dt;p.idleT=(p.floor&&Math.abs(p.vx)<30&&p.throwT<=0&&p.hurtT<=0&&!won)?(p.idleT||0)+dt:0;p.throwT=Math.max(p.throwT-dt,0);p.hurtT=Math.max(p.hurtT-dt,0);const k=Math.min(dt*12,1);p.sx+=(1-p.sx)*k;p.sy+=(1-p.sy)*k;
   const [pl,pt,pr,pb]=pRect();
 
   // Ctrl+Z e Clipe
@@ -194,12 +220,12 @@ function step(dt){
 
   // Borroes de tinta
   for(const b of blots){
-    b.vy+=650*dt;b.t+=dt;b.x+=b.vx*dt;b.y+=b.vy*dt;b.life-=dt;
-    const r=[b.x-11,b.y-11,b.x+11,b.y+11];
+    b.vy+=BLOT_G*dt;b.t+=dt;b.x+=b.vx*dt;b.y+=b.vy*dt;b.life-=dt;
+    const r=[b.x-14,b.y-14,b.x+14,b.y+14];
     let hit=BLOCKS.some(k=>overlaps(...r,k))||TACKS.some(x=>overlaps(...r,[x-28,FLOOR-58,56,58]));
-    for(const e of enemies){if(!e.dead&&overlaps(...r,[e.x-22,e.y-e.h,44,e.h])){kill(e);hit=true}}
+    for(const e of enemies){if(!e.dead&&overlaps(...r,[e.x-30,e.y-e.h-14,60,e.h+14])){kill(e);hit=true}}
     for(const d of drops){if(d.dead||d.st==='gone'||d.st==='splash')continue;
-      const box=d.st==='fall'?[d.x-18,d.y-44,36,44]:[d.x-18,d.hy,36,60];
+      const box=d.st==='fall'?[d.x-24,d.y-50,48,50]:[d.x-24,d.hy,48,70];
       if(overlaps(...r,box)){kill(d);d.y=d.st==='fall'?d.y:d.hy+60;hit=true}}
     if(hit){b.life=0;splats.push({x:b.x,y:b.y,life:1.2,age:0,dir:b.dir})}
   }
@@ -207,8 +233,8 @@ function step(dt){
   for(const s of splats){s.life-=dt;s.age+=dt}splats=splats.filter(s=>s.life>0);
 
   // Pote de cor, vitoria e fim de jogo
-  if(!won&&overT<0&&Math.abs(p.x-POT_X)<50&&p.y>FLOOR-120){won=true;wonT=0}
-  if(won){wonT+=dt;if(wonT>1.8){state='won';screenT=0}}
+  if(!won&&overT<0&&Math.abs(p.x-POT_X)<50&&p.y>FLOOR-120)startWin();
+  if(won){wonT+=dt;stepWin(dt);if(wonT>WIN_TIME){state='won';screenT=0}}
   if(overT>=0){overT-=dt;if(overT<0){state='over';screenT=0}}
 
   const tx=p.x+p.facing*(portrait?110:60),ty=p.y-80,f=Math.min(1,8*dt);cam.x+=(tx-cam.x)*f;cam.y+=(ty-cam.y)*f;
@@ -259,8 +285,13 @@ function drawCotoco(p){
   else if(p.throwT>0){key='throw';fr=Math.floor((0.3-p.throwT)/0.075)}
   else if(air){key='jump';fr=p.vy<-250?0:(p.vy<250?1:2)}
   else if(run){key='run';fr=Math.floor(p.t*12)%6}
+  else if(p.idleT>4&&(p.idleT%5)<1.6){key='victory';fr=2+Math.floor(p.idleT*6)%2}
   else{key='idle';fr=Math.floor(p.t*5)%4}
-  ctx.save();ctx.translate(p.x,p.y);ctx.scale(p.sx,p.sy);drawFrame(key,fr,0,0,124/255,p.facing<0);ctx.restore();
+  // gingado: quica no ritmo, joga o peso de um lado para o outro e estica/achata
+  let gx=0,gy=0,gs=1,gq=1,gr=0;
+  if(key==='idle'){const b=Math.sin(p.t*7);gy=-Math.max(0,b)*5;gq=1-0.06*Math.max(0,-b)+0.03*Math.max(0,b);gs=1+0.05*Math.max(0,-b);gr=0.06*Math.sin(p.t*3.5);gx=Math.sin(p.t*3.5)*3}
+  else if(key==='victory'){const b=Math.abs(Math.sin(p.t*(won?10:12)));gy=-b*(won?4:10);gq=1+0.04*b;gs=1-0.03*b}
+  ctx.save();ctx.translate(p.x+gx,p.y+gy);ctx.rotate(gr);ctx.scale(p.sx*gs,p.sy*gq);drawFrame(key,fr,0,0,124/255,p.facing<0);ctx.restore();
 }
 function drawEnemy(e){
   if(e.type==='k'){
@@ -276,20 +307,39 @@ function drawDrop(d){
   else if(d.st==='fall')drawFrame('drop',0,d.x,d.y,s);
   else if(d.st==='splash')drawFrame('drop',1,d.x,d.y,s);
 }
+const easeOut=t=>1-Math.pow(1-t,3);
+const elastic=t=>t<=0?0:t>=1?1:Math.pow(2,-10*t)*Math.sin((t*10-0.75)*2*Math.PI/3)+1;
+function drawYellowBlob(x,y,r,rot){
+  ctx.save();ctx.translate(x,y);ctx.rotate(rot);ctx.beginPath();
+  for(let i=0;i<9;i++){const a=i/9*Math.PI*2,rr=r*(i%2?0.78:1.08);ctx.lineTo(Math.cos(a)*rr,Math.sin(a)*rr)}
+  ctx.closePath();ctx.fillStyle=YEL;ctx.fill();ctx.lineWidth=2.5;ctx.strokeStyle=INK;ctx.stroke();ctx.restore();
+}
+function drawSunburst(x,y,a){
+  ctx.save();ctx.globalAlpha=a;ctx.translate(x,y);ctx.rotate(time*0.6);
+  for(let i=0;i<16;i++){ctx.beginPath();ctx.moveTo(0,0);ctx.arc(0,0,1100,i*Math.PI/8,i*Math.PI/8+Math.PI/16);ctx.closePath();ctx.fillStyle=YEL;ctx.fill()}
+  ctx.restore();
+}
 function drawWorld(){
   ctx.save();ctx.beginPath();ctx.rect(0,0,W,VH);ctx.clip();
   drawBackground();
-  ctx.save();ctx.translate(Math.round(W/2-cam.x),Math.round(VH/2-cam.y));
+  const z=won?1+0.42*easeOut(Math.min(1,wonT/0.9)):1,sh=shake>0?(Math.random()-0.5)*shake*30:0;
+  ctx.save();ctx.translate(W/2,VH/2);ctx.scale(z,z);ctx.translate(-Math.round(cam.x)+sh,-Math.round(cam.y)+sh*0.6);
   const l=cam.x-W/2;
   for(const k of BLOCKS)if(k[0]<l+W+20&&k[0]+k[2]>l-20)drawBlock(k);
   for(const x of PROPS){const im=IMG.prop;ctx.drawImage(im,x,FLOOR-im.height*TS+2,im.width*TS,im.height*TS)}
   for(const s of splats){ctx.save();ctx.globalAlpha=Math.min(1,s.life/0.4);drawFrame('ink',3+Math.min(2,Math.floor(s.age/0.08)),s.x,s.y+15,0.5,s.dir<0);ctx.restore()}
   for(const x of TACKS)drawFrame('tack',Math.floor(time*4+x)%3,x,FLOOR+2,0.4);
-  drawFrame('jar',won?3:Math.floor(time*6)%3,POT_X,FLOOR+Math.sin(time*3)*3,0.5);
+  // a cor roubada se espalha a partir do pote e pinta o mundo
+  if(won){const r=Math.max(0,wonT-0.15)*1500;ctx.save();ctx.globalCompositeOperation='multiply';ctx.globalAlpha=Math.min(0.55,wonT*1.2);
+    ctx.fillStyle=YEL;ctx.beginPath();ctx.arc(POT_X,FLOOR-60,r,0,Math.PI*2);ctx.fill();ctx.restore();
+    drawSunburst(player.x,player.y-60,Math.min(0.5,Math.max(0,wonT-0.35)*1.2))}
+  for(const y of yellowSplats)drawYellowBlob(y.x,y.y,y.r,y.rot);
+  if(!won||wonT<0.6){ctx.save();if(won)ctx.globalAlpha=1-wonT/0.6;drawFrame('jar',won?3:Math.floor(time*6)%3,POT_X,FLOOR+Math.sin(time*3)*3,won?0.5+wonT*0.3:0.5);ctx.restore()}
   for(const d of drops)drawDrop(d);
   for(const e of enemies)drawEnemy(e);
   for(const b of blots)drawFrame('ink',Math.floor(b.t*12)%3,b.x,b.y+14,0.45,b.dir<0);
   drawCotoco(player);
+  for(const d of paint)drawYellowBlob(d.x,d.y,d.r,d.rot);
   ctx.restore();ctx.restore();
 }
 
@@ -369,6 +419,18 @@ function drawScreen(key,title,sub){
     ctx.fillText('setas andam · espaço pula · J arremessa tinta · P pausa',tx,ctaY+ctaSize*2);
   }
 }
+function drawWinTitle(){
+  const t=wonT-0.45;if(t<=0)return;
+  const cx=cssW/2,cy=SA.t+gameH*0.26,fs=Math.round(Math.min(72,cssW/7.6)),k=elastic(Math.min(1,t/0.8)),wob=Math.sin(time*6)*0.04;
+  ctx.save();ctx.translate(cx,cy);ctx.rotate(-0.06+wob);ctx.scale(k,k);
+  ctx.font=`900 ${fs}px system-ui,sans-serif`;ctx.textAlign='center';ctx.textBaseline='middle';ctx.lineJoin='round';
+  ctx.fillStyle=INK;ctx.fillText('AMARELO!',4,fs*0.1);
+  ctx.lineWidth=fs*0.16;ctx.strokeStyle=INK;ctx.strokeText('AMARELO!',0,0);
+  ctx.fillStyle=YEL;ctx.fillText('AMARELO!',0,0);
+  ctx.restore();
+  const t2=wonT-0.95;if(t2>0){const k2=elastic(Math.min(1,t2/0.6));
+    ctx.save();ctx.translate(cx,cy+fs*0.85);ctx.rotate(0.04);ctx.scale(k2,k2);headline('roubado!',0,0,cssW*0.8,Math.round(fs*0.45));ctx.restore()}
+}
 function render(){
   ctx.setTransform(1,0,0,1,0,0);ctx.fillStyle=PAPER;ctx.fillRect(0,0,cv.width,cv.height);
   ctx.setTransform(dpr,0,0,dpr,0,0);
@@ -379,7 +441,7 @@ function render(){
   if(state==='over')return drawScreen('s_over','Fim de jogo','Tentar de novo');
   setThemeColor('#f5ecdd');ctx.setTransform(dpr*scale,0,0,dpr*scale,0,0);drawWorld();
   ctx.setTransform(dpr,0,0,dpr,0,0);drawHUD();drawPanel();
-  if(won){const a=Math.min(wonT/0.5,1);ctx.fillStyle=`rgba(244,194,13,${0.45*a})`;ctx.fillRect(0,0,cssW,gameH)}
+  if(won)drawWinTitle();
   if(state==='paused'){ctx.fillStyle='rgba(242,237,224,.8)';ctx.fillRect(0,0,cssW,cssH);headline('Pausado',cssW/2,cssH*0.4,cssW*0.9,44);cta('Continuar',cssW/2,cssH*0.4+80,22,time)}
 }
 
@@ -394,7 +456,7 @@ addEventListener('resize',resize);addEventListener('orientationchange',()=>setTi
 resize();reset();requestAnimationFrame(frame);
 
 // ================= PWA: service worker e atualizacao (padrao do Ney's Brain: version.json + sw.js?v=) =================
-const VERSION='20261128202652';
+const VERSION='20261128220013';
 if('serviceWorker' in navigator&&location.protocol==='https:'&&!/claude\.ai|claudeusercontent/.test(location.host)){
   let reloading=false,lastCheck=0;const hadController=!!navigator.serviceWorker.controller;
   navigator.serviceWorker.addEventListener('controllerchange',()=>{if(reloading||!hadController)return;reloading=true;location.reload()});
