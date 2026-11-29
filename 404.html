@@ -285,15 +285,9 @@ function drawCotoco(p){
   else if(p.throwT>0){key='throw';fr=Math.floor((0.3-p.throwT)/0.075)}
   else if(air){key='jump';fr=p.vy<-250?0:(p.vy<250?1:2)}
   else if(run){key='run';fr=Math.floor(p.t*12)%6}
-  else{key='idle';fr=(p.idleT%3.6)>3.45?2:0}   // pose neutra, piscando a cada 3,6 s
+  else{key='idle';fr=Math.floor(p.t*5)%4}
   // pulinho extra na danca da vitoria
   let gx=0,gy=0,gs=1,gq=1,gr=0,sk=0;
-  if(key==='idle'){
-    // balanco de borracha estilo anos 1930: sobe e desce macio, estica no alto, achata embaixo,
-    // e o corpo pende de um lado para o outro na metade do ritmo (tudo senoidal, sem trancos)
-    const a=Math.min(1,p.idleT/0.4),ph=p.idleT*Math.PI*2*0.85,bob=(1-Math.cos(ph))/2;
-    gy=-bob*6*a;gq=1+(bob-0.5)*0.07*a;gs=1-(bob-0.5)*0.045*a;sk=Math.sin(ph/2)*0.09*a;
-  }
   if(key==='victory'){const b=Math.abs(Math.sin(p.t*(won?10:12)));gy=-b*(won?4:10);gq=1+0.04*b;gs=1-0.03*b}
   ctx.save();ctx.translate(p.x+gx,p.y+gy);ctx.rotate(gr);ctx.transform(1,0,-sk,1,0,0);ctx.scale(p.sx*gs,p.sy*gq);drawFrame(key,fr,0,0,124/255,p.facing<0);ctx.restore();
 }
@@ -460,7 +454,7 @@ addEventListener('resize',resize);addEventListener('orientationchange',()=>setTi
 resize();reset();requestAnimationFrame(frame);
 
 // ================= PWA: service worker e atualizacao (padrao do Ney's Brain: version.json + sw.js?v=) =================
-const VERSION='20261128222825';
+const VERSION='20261129110823';
 if('serviceWorker' in navigator&&location.protocol==='https:'&&!/claude\.ai|claudeusercontent/.test(location.host)){
   let reloading=false,lastCheck=0;const hadController=!!navigator.serviceWorker.controller;
   navigator.serviceWorker.addEventListener('controllerchange',()=>{if(reloading||!hadController)return;reloading=true;location.reload()});
