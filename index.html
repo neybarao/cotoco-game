@@ -46,10 +46,10 @@ const P={SPEED:420,ACCEL:3000,FRICTION:3400,AIR:0.75,G:2400,JUMP:-980,CUT:0.45,M
 
 // ================= Imagens =================
 // [quadros, largura, altura, ancora x, ancora y] de cada sprite sheet (ancora = ponto dos pes)
-const SHEETS={idle:[4,320,320,160,304],groove:[8,320,320,160,304],run:[6,320,320,160,304],jump:[3,320,320,160,304],throw:[4,320,320,160,304],hurt:[2,320,320,160,304],victory:[4,320,320,160,304],
+const SHEETS={idle:[4,320,320,160,304],run:[6,320,320,160,304],jump:[3,320,320,160,304],throw:[4,320,320,160,304],hurt:[2,320,320,160,304],victory:[4,320,320,160,304],
   ink:[6,128,128,64,92],ctrlz:[7,160,160,80,150],clip:[6,192,224,96,214],tack:[3,192,192,96,184],drop_hang:[2,128,224,64,8],drop:[4,192,160,96,150],jar:[4,256,288,128,276],
   buttons:[8,256,256,128,128],hud:[7,128,128,64,64]};
-const FILES={idle:'cotoco_idle.png',groove:'cotoco_groove.png',run:'cotoco_run.png',jump:'cotoco_jump.png',throw:'cotoco_throw.png',hurt:'cotoco_hurt.png',victory:'cotoco_victory.png',
+const FILES={idle:'cotoco_idle.png',run:'cotoco_run.png',jump:'cotoco_jump.png',throw:'cotoco_throw.png',hurt:'cotoco_hurt.png',victory:'cotoco_victory.png',
   ink:'ink.png',ctrlz:'ctrlz.png',clip:'clip.png',tack:'tack.png',drop_hang:'drop_hang.png',drop:'drop.png',jar:'jar.png',buttons:'buttons.png',hud:'hud.png',
   g_l:'tile_g_l.png',g_m:'tile_g_m.png',g_r:'tile_g_r.png',g_fill:'tile_g_fill.png',p_l:'tile_p_l.png',p_m:'tile_p_m.png',p_r:'tile_p_r.png',prop:'tile_prop.png',
   bg:'bg_world1.jpg',logo:'logo.png',s_title:'screen_title.jpg',s_victory:'screen_victory.jpg',s_over:'screen_gameover.jpg'};
@@ -285,12 +285,17 @@ function drawCotoco(p){
   else if(p.throwT>0){key='throw';fr=Math.floor((0.3-p.throwT)/0.075)}
   else if(air){key='jump';fr=p.vy<-250?0:(p.vy<250?1:2)}
   else if(run){key='run';fr=Math.floor(p.t*12)%6}
-  else if(p.idleT<0.35){key='idle';fr=0}
-  else{key='groove';fr=Math.floor((p.idleT-0.35)*9)%8}
+  else{key='idle';fr=(p.idleT%3.6)>3.45?2:0}   // pose neutra, piscando a cada 3,6 s
   // pulinho extra na danca da vitoria
-  let gx=0,gy=0,gs=1,gq=1,gr=0;
+  let gx=0,gy=0,gs=1,gq=1,gr=0,sk=0;
+  if(key==='idle'){
+    // balanco de borracha estilo anos 1930: sobe e desce macio, estica no alto, achata embaixo,
+    // e o corpo pende de um lado para o outro na metade do ritmo (tudo senoidal, sem trancos)
+    const a=Math.min(1,p.idleT/0.4),ph=p.idleT*Math.PI*2*0.85,bob=(1-Math.cos(ph))/2;
+    gy=-bob*6*a;gq=1+(bob-0.5)*0.07*a;gs=1-(bob-0.5)*0.045*a;sk=Math.sin(ph/2)*0.09*a;
+  }
   if(key==='victory'){const b=Math.abs(Math.sin(p.t*(won?10:12)));gy=-b*(won?4:10);gq=1+0.04*b;gs=1-0.03*b}
-  ctx.save();ctx.translate(p.x+gx,p.y+gy);ctx.rotate(gr);ctx.scale(p.sx*gs,p.sy*gq);drawFrame(key,fr,0,0,124/255,p.facing<0);ctx.restore();
+  ctx.save();ctx.translate(p.x+gx,p.y+gy);ctx.rotate(gr);ctx.transform(1,0,-sk,1,0,0);ctx.scale(p.sx*gs,p.sy*gq);drawFrame(key,fr,0,0,124/255,p.facing<0);ctx.restore();
 }
 function drawEnemy(e){
   if(e.type==='k'){
@@ -455,7 +460,7 @@ addEventListener('resize',resize);addEventListener('orientationchange',()=>setTi
 resize();reset();requestAnimationFrame(frame);
 
 // ================= PWA: service worker e atualizacao (padrao do Ney's Brain: version.json + sw.js?v=) =================
-const VERSION='20261128220547';
+const VERSION='20261128222825';
 if('serviceWorker' in navigator&&location.protocol==='https:'&&!/claude\.ai|claudeusercontent/.test(location.host)){
   let reloading=false,lastCheck=0;const hadController=!!navigator.serviceWorker.controller;
   navigator.serviceWorker.addEventListener('controllerchange',()=>{if(reloading||!hadController)return;reloading=true;location.reload()});
