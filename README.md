@@ -2,7 +2,7 @@
 
 Jogo de plataforma retrô para celular: Cotoco, um toco de lápis travesso, foge da prancheta do designer roubando as cores do mundo. Estética de desenho animado dos anos 1930, preto e branco, cor só no que importa.
 
-Jogue em: https://neybarao.github.io/cotoco-game/
+Jogue em: https://www.neybarao.com/cotoco-game/
 
 ## Controles
 
