@@ -12,4 +12,8 @@ html = re.sub(r"const VERSION='[^']*';", f"const VERSION='{version}';", index.re
 index.write_text(html, encoding="utf-8")
 (root / "404.html").write_text(html, encoding="utf-8")
 (root / "version.json").write_text(json.dumps({"version": version}) + "\n", encoding="utf-8")
-print("versao", version)
+files = ["./", "index.html", "manifest.webmanifest"] + sorted(
+    str(f.relative_to(root)) for d in ("sprites", "icons") for f in (root / d).iterdir() if f.suffix in (".png", ".jpg", ".json"))
+sw = root / "sw.js"
+sw.write_text(re.sub(r"const FILES = \[.*?\];", "const FILES = [/*FILES*/" + ", ".join(f"'{f}'" for f in files) + "];", sw.read_text(encoding="utf-8"), flags=re.S), encoding="utf-8")
+print("versao", version, "-", len(files), "arquivos no cache offline")
