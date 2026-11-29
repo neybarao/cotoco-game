@@ -1,0 +1,80 @@
+{
+ "idle": {
+  "file": "cotoco_idle.png",
+  "frames": 4,
+  "w": 320,
+  "h": 320,
+  "ax": 160,
+  "ay": 304,
+  "src_scale": 0.41
+ },
+ "run": {
+  "file": "cotoco_run.png",
+  "frames": 6,
+  "w": 320,
+  "h": 320,
+  "ax": 160,
+  "ay": 304,
+  "src_scale": 0.512
+ },
+ "jump": {
+  "file": "cotoco_jump.png",
+  "frames": 3,
+  "w": 320,
+  "h": 320,
+  "ax": 160,
+  "ay": 304,
+  "src_scale": 0.423
+ },
+ "throw": {
+  "file": "cotoco_throw.png",
+  "frames": 4,
+  "w": 320,
+  "h": 320,
+  "ax": 160,
+  "ay": 304,
+  "src_scale": 0.415
+ },
+ "hurt": {
+  "file": "cotoco_hurt.png",
+  "frames": 2,
+  "w": 320,
+  "h": 320,
+  "ax": 160,
+  "ay": 304,
+  "src_scale": 0.317
+ },
+ "victory": {
+  "file": "cotoco_victory.png",
+  "frames": 4,
+  "w": 320,
+  "h": 320,
+  "ax": 160,
+  "ay": 304,
+  "src_scale": 0.414
+ },
+ "ink": {
+  "file": "ink.png",
+  "frames": 6,
+  "w": 128,
+  "h": 128,
+  "ax": 64,
+  "ay": 92
+ },
+ "ctrlz": {
+  "file": "ctrlz.png",
+  "frames": 7,
+  "w": 160,
+  "h": 160,
+  "ax": 80,
+  "ay": 150
+ },
+ "clip": {
+  "file": "clip.png",
+  "frames": 6,
+  "w": 192,
+  "h": 224,
+  "ax": 96,
+  "ay": 214
+ }
+}
