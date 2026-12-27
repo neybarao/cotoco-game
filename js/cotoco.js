@@ -113,7 +113,7 @@ function idle(t,wait){
   return r;
 }
 function run(f,v){                  // f = fase do passo, v = 0..1
-  const leg=o=>{const q=((f/TAU+o)%1+1)%1,R=lerp(26,50,v);
+  const leg=o=>{const q=((f/TAU+o)%1+1)%1,R=lerp(28,60,v);
     if(q<0.5){const k=q*2;return [lerp(R,-R,k),0,lerp(-0.3,0.35,k*k)*v]}
     const k=(q-0.5)*2,e=k*k*(3-2*k);return [lerp(-R,R,e),Math.sin(k*Math.PI)*lerp(16,40,v),lerp(1.15,-0.45,e)*v]};
   const [ax,ay,ar]=leg(0),[bx,by,br]=leg(0.5),s=Math.cos(f),bob=Math.cos(2*f+0.9);
@@ -121,7 +121,7 @@ function run(f,v){                  // f = fase do passo, v = 0..1
     px:-20-46*s,py:-14-20*Math.abs(s)-4*s,pr:lerp(1.9,-0.5,(1-s)/2),qx:28+44*s,qy:-14-22*Math.abs(s)+4*s,qr:lerp(1.7,-0.5,(1+s)/2)};
 }
 function create(){
-  const a={t:0,phase:0,wait:0,bend:0,bv:0,sq:1,sv:0,flip:0,cur:null,blinkT:2,vx:0,eyes:'open',mouth:'smile',hands:['fist','fist'],shoeL:-1};
+  const a={t:0,phase:0,wait:0,bend:0,bv:0,sq:1,sv:0,flip:0,cur:null,blinkT:2,vx:0,eyes:'open',mouth:'smile',hands:['fist','fist'],shoeL:-1,shoe:-1,fx:0,mode:'',mix:1};
   // s: {vx (unidades de mundo/s), vy, floor, dir, max, throwT(0..1 ou -1), hurt, dizzy, pogo, win, scared}
   a.update=(dt,s)=>{
     a.t+=dt;const v=Math.abs(s.vx)/s.max,t=a.t;let p,k=20,eyes='open',mouth='smile',hands=['fist','fist'],shoeL=1;
@@ -140,7 +140,7 @@ function create(){
       if(u>0.5)hands=['open','open'];if(s.vy>1000){eyes='wide';mouth='o'}k=18}
     else if(skid){p={hx:-14,hy:14,rot:-0.3,ax:-12,ay:0,ar:0,bx:46,by:4,br:-0.4,lx:0.4,ly:0.3,grin:1,px:-50,py:-86,pr:-2.5,qx:60,qy:-78,qr:-0.6};hands=['open','open'];mouth='grit';eyes='wide';k=26}
     else if(v>=0.05){
-      const prev=a.phase;a.phase+=dt*lerp(9,27,cl(v,0,1));p=run(a.phase,cl(v*1.15,0,1));k=v>0.5?55:30;
+      const prev=a.phase;a.phase+=dt*lerp(8.5,19.5,cl(v,0,1));p=run(a.phase,cl(v*1.15,0,1));k=v>0.5?55:30;
       a.step=Math.floor(prev/Math.PI)!==Math.floor(a.phase/Math.PI);
       if(s.scared){eyes='wide';mouth='grit'}
     }else{p=idle(t,a.wait);shoeL=-1;if(p.mouth)mouth=p.mouth;k=14}
@@ -150,9 +150,13 @@ function create(){
       else{const e=cl((q-0.33)/0.2,0,1);p.px=lerp(-10,74,e);p.py=lerp(-120,-52,e)+cl((q-0.6)*60,0,40);p.pr=lerp(-1.2,0.25,e);p.rot+=0.17;hands[0]='open'}
       eyes='angry';k=Math.max(k,46);
     }
+    // troca de estado: a pose nova entra aos poucos em vez de saltar
+    const mode=[!!s.hurt,!!s.dizzy,!!s.win,!!s.pogo,!!s.floor,v>=0.05,!!skid].join();if(mode!==a.mode){a.mode=mode;a.mix=0}
+    a.mix=Math.min(1,a.mix+dt/0.16);if(!s.hurt)k=lerp(Math.min(k,17),k,a.mix*a.mix);
     if(!a.cur){a.cur={};for(const n of NUM)a.cur[n]=p[n]}
     const f=1-Math.exp(-k*dt);for(const n of NUM)a.cur[n]+=(p[n]-a.cur[n])*f;
     Object.assign(a,{eyes,mouth,hands,shoeL});
+    a.shoe+=(shoeL-a.shoe)*(1-Math.exp(-20*dt));if(!a.fx)a.fx=s.face;a.fx+=(s.face-a.fx)*(1-Math.exp(-23*dt));
     // ponta do lapis com inercia (mola) e corpo que achata e estica (mola)
     const acc=(s.vx-a.vx)/Math.max(dt,1e-3);a.vx=s.vx;
     const target=cl(-acc*s.face*0.00011,-0.3,0.3)+(a.wait>0?0.05*Math.sin(t*TAU*0.525-0.6):0)+(s.win?0.16*Math.sin(t*TAU*1.6-0.7):0);
@@ -162,7 +166,8 @@ function create(){
     a.blinkT-=dt;if(a.blinkT<-0.16)a.blinkT=1.6+Math.random()*2.6;
   };
   a.kick=v=>{a.sv+=v};               // positivo estica, negativo achata
-  a.draw=(c,x,y,scale,face)=>{
+  a.draw=(c,x,y,scale)=>{
+    const face=Math.abs(a.fx)<0.12?(a.fx<0?-0.12:0.12):a.fx;
     const p=Object.assign({},a.cur,{bend:a.bend,eyes:a.eyes,mouth:a.mouth,blink:a.blinkT<0?1-Math.abs(a.blinkT+0.08)/0.08:0});
     c.save();c.translate(x,y);c.scale(scale*face,scale);
     if(a.flip>0.01){c.translate(0,-125);c.rotate(Math.PI*a.flip);c.translate(0,125)}
@@ -174,7 +179,7 @@ function create(){
     const arm=(ax,ay,bx,by,r,kind,s,L)=>{hose(c,ax,ay,bx,by,L,s);if(kind==='ink')blob(c,bx+Math.cos(r)*30,by+Math.sin(r)*30,17);glove(c,bx,by,r,kind,s>0?1:-1)};
     arm(sbx,sby,qwx,qwy,p.qr+p.rot,a.hands[1],-1,52);
     const foot=(jx,jy,fx,fy,r,flip,s)=>{const X=fx,Y=-ANKLE-fy;hose(c,jx,jy,X,Y+2,58,s,12);shoe(c,X,Y,r,flip)};
-    foot(lbx,lby,p.bx,p.by,p.br,1,-1);foot(lax,lay,p.ax,p.ay,p.ar,a.shoeL,a.shoeL<0?1:-1);
+    foot(lbx,lby,p.bx,p.by,p.br,1,-1);foot(lax,lay,p.ax,p.ay,p.ar,a.shoe,-a.shoe);
     c.save();c.translate(hx,hy);c.rotate(p.rot);body(c,p);c.restore();
     arm(sax,say,pwx,pwy,p.pr+p.rot,a.hands[0],1,56);
     c.restore();
