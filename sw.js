@@ -1,10 +1,10 @@
 // Service worker do Cotoco: funciona offline e atualiza sozinho quando sai versao nova.
 const VERSION = new URL(self.location).searchParams.get('v') || 'dev';
 const CACHE = 'cotoco-' + VERSION;
-const FILES = [/*FILES*/'./', 'index.html', 'manifest.webmanifest', 'icons/apple-touch-icon.png', 'icons/favicon-32.png', 'icons/icon-192.png', 'icons/icon-512.png', 'sprites/bg_world1.jpg', 'sprites/buttons.png', 'sprites/clip.png', 'sprites/cotoco_hurt.png', 'sprites/cotoco_idle.png', 'sprites/cotoco_jump.png', 'sprites/cotoco_run.png', 'sprites/cotoco_throw.png', 'sprites/cotoco_victory.png', 'sprites/ctrlz.png', 'sprites/drop.png', 'sprites/drop_hang.png', 'sprites/hud.png', 'sprites/ink.png', 'sprites/jar.png', 'sprites/logo.png', 'sprites/screen_gameover.jpg', 'sprites/screen_title.jpg', 'sprites/screen_victory.jpg', 'sprites/sprites.json', 'sprites/tack.png', 'sprites/tile_g_fill.png', 'sprites/tile_g_l.png', 'sprites/tile_g_m.png', 'sprites/tile_g_r.png', 'sprites/tile_p_l.png', 'sprites/tile_p_m.png', 'sprites/tile_p_r.png', 'sprites/tile_prop.png', 'sprites/tile_spikes.png'];
+const FILES = [/*FILES*/'./', 'index.html', 'manifest.webmanifest', 'fonts/titan-one.woff2', 'icons/apple-touch-icon.png', 'icons/favicon-32.png', 'icons/icon-192.png', 'icons/icon-512.png', 'js/art.js', 'js/audio.js', 'js/cotoco.js', 'js/game.js', 'js/levels.js', 'sprites/bg_world1.jpg', 'sprites/buttons.png', 'sprites/hud.png', 'sprites/jar.png', 'sprites/logo.png'];
 
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES.map(f => new Request(f.startsWith('js/') ? f + '?v=' + VERSION : f, { cache: 'reload' })))).then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', e => {
